@@ -1,0 +1,10 @@
+pyTelegramBotAPI
+python-dotenv
+requests
+pycryptodome
+brotli
+fastapi
+uvicorn
+pydantic
+aiohttp
+urllib3

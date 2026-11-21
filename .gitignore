@@ -1,0 +1,51 @@
+# Environment files
+.env
+.env.local
+.env.production
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test files (удалите или закомментируйте если нужны)
+test_*.py
+get_car_*.py
+
+# Sensitive data
+config_local.py
+secrets.py
+
+# Удалите эти файлы перед загрузкой на GitHub:
+rm get_car_ids.py
+rm get_car_stats.py
+rm test_api.py
+rm test_sirens.py
+rm test_copy_sirens.py
+rm testidcars.py
