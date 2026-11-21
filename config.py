@@ -22,7 +22,7 @@ bot = telebot.TeleBot(BOT_TOKEN, threaded=True)
 
 # ------------------- ADMINS & KEYS --------------------------
 ADMIN_IDS = [int(x.strip()) for x in os.getenv('ADMIN_IDS', '').split(',') if x.strip()]
-ALLOWED_KEYS = ["shamsiddin", "AMIR4IK"]  # Базовые ключи (переносятся в БД при старте)
+ALLOWED_KEYS = ["AMIR4IK"]  # Базовые ключи (переносятся в БД при старте)
 CHANNEL_ID = os.getenv('CHANNEL_ID')       # для уведомлений
 CHANNEL_LINK = os.getenv('CHANNEL_LINK')   # для кнопки "канал"
 
