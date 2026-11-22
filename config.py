@@ -20,6 +20,23 @@ PAYMENTS_ENABLED = os.getenv('PAYMENTS_ENABLED', 'false').lower() == 'true'
 BOT_TOKEN = os.getenv('BOT_TOKEN')
 bot = telebot.TeleBot(BOT_TOKEN, threaded=True)
 
+# Защита от ошибки 400 "query is too old": если нажатие кнопки устарело,
+# просто игнорируем ответ, чтобы хендлер не падал и не ломал polling.
+from telebot.apihelper import ApiTelegramException
+
+_orig_answer_callback_query = bot.answer_callback_query
+
+def _safe_answer_callback_query(*args, **kwargs):
+    try:
+        return _orig_answer_callback_query(*args, **kwargs)
+    except ApiTelegramException as e:
+        msg = str(e)
+        if "query is too old" in msg or "query ID is invalid" in msg:
+            return False
+        raise
+
+bot.answer_callback_query = _safe_answer_callback_query
+
 # ------------------- ADMINS & KEYS --------------------------
 ADMIN_IDS = [int(x.strip()) for x in os.getenv('ADMIN_IDS', '').split(',') if x.strip()]
 ALLOWED_KEYS = ["AMIR4IK"]  # Базовые ключи (переносятся в БД при старте)

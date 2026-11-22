@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+import os
 import time
 import signal
 import sys
@@ -21,8 +22,10 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # ==================== КОНФИГУРАЦИЯ KEEP-ALIVE ====================
-# URL для пинга (используйте ваш реальный URL на Render)
-SELF_URL = "https://zarabotok-1.onrender.com"  # ЗАМЕНИТЕ НА ВАШ URL
+# URL для пинга: Render сам задаёт RENDER_EXTERNAL_URL для каждого сервиса,
+# поэтому каждая копия пингует именно себя, а не чужой сервис.
+# Можно переопределить вручную через env SELF_URL.
+SELF_URL = (os.getenv("SELF_URL") or os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:8000").rstrip("/")
 PING_INTERVAL = 280  # Пинговать каждые 5 минут (300 секунд)
 KEEP_ALIVE_ENABLED = True  # Включить/выключить keep-alive
 
@@ -140,7 +143,9 @@ if __name__ == "__main__":
     print("Press Ctrl+C to stop")
     
     try:
-        bot.infinity_polling(timeout=20, long_polling_timeout=20)
+        # skip_pending: не обрабатывать накопившиеся за время простоя апдейты
+        # (старые нажатия кнопок вызывали ошибку 400 "query is too old")
+        bot.infinity_polling(timeout=20, long_polling_timeout=20, skip_pending=True)
     except KeyboardInterrupt:
         logger.info("\n🛑 Stopped by user")
     except Exception as e:
