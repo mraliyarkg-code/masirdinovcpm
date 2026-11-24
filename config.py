@@ -39,7 +39,7 @@ bot.answer_callback_query = _safe_answer_callback_query
 
 # ------------------- ADMINS & KEYS --------------------------
 ADMIN_IDS = [int(x.strip()) for x in os.getenv('ADMIN_IDS', '').split(',') if x.strip()]
-ALLOWED_KEYS = ["AMIR4IK"]  # Базовые ключи (переносятся в БД при старте)
+ALLOWED_KEYS = ["masirdinov"]  # Базовые ключи (переносятся в БД при старте)
 CHANNEL_ID = os.getenv('CHANNEL_ID')       # для уведомлений
 CHANNEL_LINK = os.getenv('CHANNEL_LINK')   # для кнопки "канал"
 
