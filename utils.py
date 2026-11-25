@@ -49,13 +49,21 @@ def generate_time_key():
     chars = string.ascii_uppercase + string.digits
     return ''.join(random.choices(chars, k=16))
 
-def create_time_key(duration_hours: int, created_by: int) -> str:
+def create_time_key(duration_hours: int, max_users: int, max_clones: int, created_by: int) -> str:
+    """Admin-defined time key.
+
+    duration_hours: how long the key stays valid for new activations.
+    max_users: how many different people may activate this key.
+    max_clones: how many clone credits EACH user who activates it receives
+        (granted once per user, the same way a purchased package is).
+    """
     key = generate_time_key()
     TIME_KEYS[key] = {
         "expires": datetime.now() + timedelta(hours=duration_hours),
         "duration": duration_hours,
-        "used": False,
-        "user_id": None,
+        "max_users": max_users,
+        "max_clones": max_clones,
+        "users": [],
         "created_by": created_by,
         "created_at": datetime.now(),
         "key_type": "time"
@@ -68,13 +76,21 @@ def use_time_key(key: str, user_id: int) -> Tuple[bool, str]:
     key_data = TIME_KEYS[key]
     if datetime.now() > key_data["expires"]:
         return False, "Key has expired"
-    if key_data["used"]:
-        if key_data["user_id"] == user_id:
-            return True, "Key is still valid for you"
-        else:
-            return False, "Key already used by another user"
-    key_data["used"] = True
-    key_data["user_id"] = user_id
+
+    users = key_data.setdefault("users", [])
+    max_users = key_data.get("max_users", 1)
+    max_clones = key_data.get("max_clones", 0)
+
+    if user_id in users:
+        return True, "Key is still valid for you"
+
+    if len(users) >= max_users:
+        return False, "Key usage limit reached"
+
+    users.append(user_id)
+    if max_clones:
+        from entitlements import add_package
+        add_package(user_id, "paid_attempts", max_clones)
     return True, "Key activated successfully"
 
 def get_time_key_info(key: str) -> Optional[Dict[str, Any]]:
