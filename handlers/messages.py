@@ -484,6 +484,22 @@ def handle_all_messages(message):
             bot.send_message(chat_id, f"⚠️ Are you sure you want to add {amount:,} coins?", reply_markup=markup, parse_mode='HTML')
             return
 
+        if state.get('awaiting_time_key_max_users'):
+            if not is_admin(chat_id):
+                del user_states[chat_id]
+                return
+            try:
+                max_users = int(text.strip())
+                if max_users <= 0:
+                    bot.send_message(chat_id, "❌ Must be greater than 0!", parse_mode='HTML')
+                    return
+            except ValueError:
+                bot.send_message(chat_id, "❌ Enter a valid number!", parse_mode='HTML')
+                return
+            user_states[chat_id] = {'awaiting_time_key_hours': True, 'tk_max_users': max_users}
+            bot.send_message(chat_id, "⏰ <b>Create Time Key</b>\n━━━━━━━━━━━━━━━━━━━━━\n📌 Step 2/3. Duration in hours (e.g., 1, 12, 24, 48):", parse_mode='HTML')
+            return
+
         if state.get('awaiting_time_key_hours'):
             if not is_admin(chat_id):
                 del user_states[chat_id]
@@ -496,18 +512,49 @@ def handle_all_messages(message):
                 if hours > 720:
                     bot.send_message(chat_id, "⚠️ Maximum 720 hours (30 days)", parse_mode='HTML')
                     return
-                new_key = create_time_key(hours, chat_id)
-                bot.send_message(chat_id, f"✅ Key created!\n━━━━━━━━━━━━━━━━━━━━━\n🔑 <code>{new_key}</code>\n⏱️ Duration: {hours} hours\n📅 Expires: {(datetime.now() + timedelta(hours=hours)).strftime('%Y-%m-%d %H:%M:%S')}\n━━━━━━━━━━━━━━━━━━━━━\n📌 Send this key to the user", parse_mode='HTML')
-                notify_admins(
-                    f"⏰ Time Key Created\n"
-                    f"━━━━━━━━━━━━━━━━━━━━━\n"
-                    f"🔑 Key: {new_key}\n"
-                    f"⏱️ Duration: {hours} hours\n"
-                    f"👤 By: {chat_id}\n"
-                    f"📅 Expires: {(datetime.now() + timedelta(hours=hours)).strftime('%Y-%m-%d %H:%M:%S')}"
-                )
             except ValueError:
                 bot.send_message(chat_id, "❌ Enter a valid number!", parse_mode='HTML')
+                return
+            user_states[chat_id] = {
+                'awaiting_time_key_max_clones': True,
+                'tk_max_users': state.get('tk_max_users'),
+                'tk_hours': hours,
+            }
+            bot.send_message(chat_id, "⏰ <b>Create Time Key</b>\n━━━━━━━━━━━━━━━━━━━━━\n📌 Step 3/3. Max number of clonings PER PERSON for this key (e.g., 5, 20, 100):", parse_mode='HTML')
+            return
+
+        if state.get('awaiting_time_key_max_clones'):
+            if not is_admin(chat_id):
+                del user_states[chat_id]
+                return
+            try:
+                max_clones = int(text.strip())
+                if max_clones <= 0:
+                    bot.send_message(chat_id, "❌ Must be greater than 0!", parse_mode='HTML')
+                    return
+            except ValueError:
+                bot.send_message(chat_id, "❌ Enter a valid number!", parse_mode='HTML')
+                return
+
+            max_users = state.get('tk_max_users')
+            hours = state.get('tk_hours')
+            new_key = create_time_key(hours, max_users, max_clones, chat_id)
+            expires_str = (datetime.now() + timedelta(hours=hours)).strftime('%Y-%m-%d %H:%M:%S')
+            bot.send_message(
+                chat_id,
+                f"✅ Key created!\n━━━━━━━━━━━━━━━━━━━━━\n🔑 <code>{new_key}</code>\n👥 Max people: {max_users}\n⏱️ Duration: {hours} hours\n📅 Expires: {expires_str}\n🎯 Clones per person: {max_clones}\n━━━━━━━━━━━━━━━━━━━━━\n📌 Send this key to the user(s)",
+                parse_mode='HTML'
+            )
+            notify_admins(
+                f"⏰ Time Key Created\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                f"🔑 Key: {new_key}\n"
+                f"👥 Max people: {max_users}\n"
+                f"⏱️ Duration: {hours} hours\n"
+                f"🎯 Clones per person: {max_clones}\n"
+                f"👤 By: {chat_id}\n"
+                f"📅 Expires: {expires_str}"
+            )
             del user_states[chat_id]
             admin_panel(message)
             return
