@@ -68,8 +68,8 @@ TEXTS = {
 
         'contact_owner_text': """📞 <b>Связаться с владельцем</b>
 ━━━━━━━━━━━━━━━━━━━━━
-👤 Владелец: @shamsiddin_m1
-📢 Канал: @epstain_cars
+👤 Владелец: @masirdinov
+📢 Канал: @masirdinovcpm
 ━━━━━━━━━━━━━━━━━━━━━
 Для поддержки, проблем или индивидуальных планов.""",
 
@@ -465,8 +465,8 @@ You need unlimited access or Cash balance to use the bot services.
 
         'contact_owner_text': """📞 <b>Contact Owner</b>
 ━━━━━━━━━━━━━━━━━━━━━
-👤 Owner: @shamsiddin_m1
-📢 Channel: @epstain_cars
+👤 Owner: @masirdinov
+📢 Channel: @masirdinovcpm
 ━━━━━━━━━━━━━━━━━━━━━
 For support, issues, or custom plans.""",
 
