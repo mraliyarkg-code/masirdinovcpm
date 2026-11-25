@@ -39,18 +39,25 @@ def get_web_uid(telegram_id):
 
 
 def has_unlimited_clone_access(chat_id):
-    """Check actual entitlements and the currently valid Normal Key.
+    """Check actual entitlements and the currently valid Normal Key or Time Key.
 
     A saved has_normal_key flag is not authoritative: logout may clear it,
     whereas a revoked key must not keep granting unlimited cloning.
     """
-    from state import ALLOWED_KEYS as current_allowed_keys
+    from state import ALLOWED_KEYS as current_allowed_keys, TIME_KEYS as current_time_keys
 
     balance = get_user_balance(chat_id)
     used_key = user_sessions.get(chat_id, {}).get('used_key')
+
+    active_time_key = False
+    if used_key and used_key in current_time_keys:
+        key_data = current_time_keys[used_key]
+        active_time_key = datetime.now() <= key_data['expires']
+
     return bool(
         balance['lifetime_unlimited']
         or (used_key and used_key in current_allowed_keys)
+        or active_time_key
         or (balance['monthly_active'] and balance['monthly_remaining'] >= 999999)
     )
 
