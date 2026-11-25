@@ -1389,8 +1389,8 @@ def handle_callback(call):
         if not is_admin(chat_id):
             return
         bot.answer_callback_query(call.id, "➕ Create")
-        bot.send_message(chat_id, "⏰ <b>Create Time Key</b>\n━━━━━━━━━━━━━━━━━━━━━\n📌 Enter duration in hours (e.g., 1, 12, 24, 48):", parse_mode='HTML')
-        user_states[chat_id] = {'awaiting_time_key_hours': True}
+        bot.send_message(chat_id, "⏰ <b>Create Time Key</b>\n━━━━━━━━━━━━━━━━━━━━━\n📌 Step 1/3. Max number of people who can activate this key (e.g., 1, 5, 50):", parse_mode='HTML')
+        user_states[chat_id] = {'awaiting_time_key_max_users': True}
         return
 
     if data == "time_key_list":
@@ -1403,14 +1403,22 @@ def handle_callback(call):
             return
         text = "⏰ <b>Time Keys List</b>\n━━━━━━━━━━━━━━━━━━━━━\n\n"
         for key, data in TIME_KEYS.items():
-            status = "❌ Expired" if datetime.now() > data["expires"] else "⏳ Valid"
-            if data["used"]:
-                status = "✅ Used"
+            users = data.get("users", [])
+            max_users = data.get("max_users", 1)
+            max_clones = data.get("max_clones", 0)
+            if datetime.now() > data["expires"]:
+                status = "❌ Expired"
+            elif len(users) >= max_users:
+                status = "✅ Fully used"
+            else:
+                status = "⏳ Valid"
             text += f"🔑 <code>{key}</code>\n"
             text += f"   ⏱️ {data['duration']} hours\n"
+            text += f"   👥 Users: {len(users)}/{max_users}\n"
+            text += f"   🎯 Clones per person: {max_clones}\n"
             text += f"   📊 {status}\n"
-            if data["user_id"]:
-                text += f"   👤 User: <code>{data['user_id']}</code>\n"
+            if users:
+                text += f"   👤 IDs: {', '.join(str(u) for u in users)}\n"
             text += f"   ─────────────────────\n"
         bot.send_message(chat_id, text, parse_mode='HTML')
         admin_panel(call.message)
