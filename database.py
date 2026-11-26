@@ -758,7 +758,15 @@ class CPMNuker:
                 report(f"[{i}/{count}] ❌ Exception: {e}")
 
             if i < count:
-                await asyncio.sleep(1.5)
+                # Базовая пауза между аккаунтами + лёгкий разброс,
+                # чтобы не долбить Firebase равными интервалами подряд.
+                delay = _random.uniform(3.0, 6.0)
+                # Каждые 10 аккаунтов — дополнительная длинная пауза,
+                # чтобы снизить общую частоту запросов за минуту.
+                if i % 10 == 0:
+                    delay += _random.uniform(20.0, 30.0)
+                    report(f"[{i}/{count}] ⏳ Пауза {delay:.0f} сек (защита от блокировки)...")
+                await asyncio.sleep(delay)
 
         return {
             "ok": success_count > 0,
