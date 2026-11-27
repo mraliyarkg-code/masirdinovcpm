@@ -691,6 +691,236 @@ class CPMNuker:
         except Exception as e:
             import traceback
             traceback.print_exc()
+            return {"ok": False, "message": f"Clone error: {str(e)}"}"idToken" not in data:
+                error_msg = data.get("error", {}).get("message", "")
+                if "EMAIL_EXISTS" in error_msg:
+                    return {"ok": False, "message": "EMAIL_ALREADY_EXISTS"}
+                elif "WEAK_PASSWORD" in error_msg:
+                    return {"ok": False, "message": "WEAK_PASSWORD"}
+                elif "INVALID_EMAIL" in error_msg:
+                    return {"ok": False, "message": "INVALID_EMAIL"}
+                else:
+                    return {"ok": False, "message": error_msg}
+
+            auth_token = data["idToken"]
+            firebase_uid = data.get("localId", "")
+            refresh_token = data.get("refreshToken", "")
+
+            hash_obj = hashlib.md5(firebase_uid.encode())
+            web_uid = int(hash_obj.hexdigest()[:12], 16)
+
+            self.save_token(web_uid, auth_token, email, password, refresh_token, firebase_uid)
+
+            init_result = await self.force_init_account(web_uid)
+            if not init_result.get("ok"):
+                print(f"⚠️ Init warning for {email}: {init_result.get('message')}")
+
+            return {
+                "ok": True,
+                "message": "Account created successfully!",
+                "auth": auth_token,
+                "refresh_token": refresh_token,
+                "firebase_uid": firebase_uid
+            }
+        except Exception as e:
+            return {"ok": False, "message": f"Registration error: {str(e)}"}
+
+    # ========================================================================
+    # ==================== КЛОНИРОВАНИЕ АККАУНТА =============================
+    # ========================================================================
+
+    async def clone_account_full(self,
+                                 source_email: str,
+                                 source_password: str,
+                                 target_email: str,
+                                 target_password: str,
+                                 include_cars: bool = True,
+                                 include_local_id: bool = False,
+                                 progress_callback: Optional[Callable[[str], None]] = None) -> Dict[str, Any]:
+        def report(msg):
+            if progress_callback:
+                try:
+                    progress_callback(msg)
+                except Exception:
+                    pass
+            print(f"[CLONE] {msg}")
+
+        if source_email.strip().lower() == target_email.strip().lower():
+            return {"ok": False, "message": "Source and target accounts are the same!"}
+
+        try:
+            report("Logging into source...")
+            src = await self.login(source_email, source_password)
+            if not src.get("ok"):
+                return {"ok": False, "message": f"Source login failed: {src.get('message')}"}
+
+            src_auth = src["auth"]
+            src_fuid = src.get("firebase_uid", "")
+            if not src_fuid:
+                return {"ok": False, "message": "Source firebase_uid missing"}
+
+            report("Loading source record...")
+            src_raw = await self._post(
+                LOAD_URL,
+                {"data": None},
+                {**GAME_HEADERS, "Authorization": f"Bearer {src_auth}"}
+            )
+            if not src_raw or not src_raw.get("result"):
+                return {"ok": False, "message": "Failed to load source data"}
+
+            src_decoded = decrypt_player_record(
+                src_raw["result"], src_fuid, source_password, source_email
+            )
+            if not src_decoded.get("success"):
+                return {"ok": False, "message": f"Decrypt failed: {src_decoded.get('message')}"}
+
+            source_record = src_decoded.get("record")
+            if not source_record or source_record.get("Name") is None:
+                return {"ok": False, "message": "Source record is empty"}
+
+            report("Logging into target...")
+            tgt = await self.login(target_email, target_password)
+            if not tgt.get("ok"):
+                return {"ok": False, "message": f"Target login failed: {tgt.get('message')}"}
+
+            tgt_auth = tgt["auth"]
+            tgt_fuid = tgt.get("firebase_uid", "")
+            if not tgt_fuid:
+                return {"ok": False, "message": "Target firebase_uid missing"}
+
+            # ШАГ 1: Name + money + coin
+            report("Step 1: Name + money + coin...")
+            ok, msg = await self._send(
+                tgt_auth,
+                {
+                    "Name": source_record.get("Name", ""),
+                    "money": source_record.get("money", 0),
+                    "coin": source_record.get("coin", 0),
+                },
+                tgt_fuid, original=None,
+                force_fields={"Name", "money", "coin"}
+            )
+            if not ok:
+                return {"ok": False, "message": f"Step 1 failed: {msg}"}
+            report("Step 1 OK")
+
+            # ШАГ 2: localID (опционально)
+            if include_local_id:
+                src_local_id = source_record.get("localID", "")
+                if src_local_id:
+                    report(f"Step 2: localID ({src_local_id})...")
+                    ok, msg = await self._send(
+                        tgt_auth, {"localID": src_local_id}, tgt_fuid,
+                        original=None, force_fields={"localID"}
+                    )
+                    report("Step 2 OK" if ok else f"Step 2 skipped: {msg}")
+            else:
+                report("Step 2 skipped (localID not cloned)")
+
+            # ШАГ 3: прогресс
+            report("Step 3: levels + floats + integers...")
+            progress_record = {}
+            progress_fields = set()
+
+            if source_record.get("LevelsDoneTime"):
+                progress_record["LevelsDoneTime"] = source_record["LevelsDoneTime"]
+                progress_fields.add("LevelsDoneTime")
+            if source_record.get("floats"):
+                progress_record["floats"] = source_record["floats"]
+                progress_fields.add("floats")
+            if source_record.get("integers"):
+                progress_record["integers"] = source_record["integers"]
+                progress_fields.add("integers")
+
+            if progress_fields:
+                ok, msg = await self._send(
+                    tgt_auth, progress_record, tgt_fuid,
+                    original=None, force_fields=progress_fields
+                )
+                report("Step 3 OK" if ok else f"Step 3 failed: {msg}")
+            else:
+                report("Step 3 skipped (nothing to send)")
+
+            # ШАГ 4: инвентарь и косметика
+            report("Step 4: inventory + cosmetics...")
+            inventory = {}
+            inv_fields = set()
+
+            candidates = {
+                "boughtFsos": source_record.get("boughtFsos"),
+                "favouriteWheels": source_record.get("favouriteWheels"),
+                "favouriteVinyls": source_record.get("favouriteVinyls"),
+                "favouriteEmojis": source_record.get("favouriteEmojis"),
+                "animations": source_record.get("animations"),
+                "emojiPacks": source_record.get("emojiPacks"),
+                "wheels": source_record.get("wheels"),
+                "boughtPoliceLights": source_record.get("boughtPoliceLights"),
+                "boughtPoliceSirens": source_record.get("boughtPoliceSirens"),
+                "allData": source_record.get("allData"),
+                "flags": source_record.get("flags"),
+            }
+            for k, v in candidates.items():
+                if v not in (None, [], {}, ""):
+                    inventory[k] = v
+                    inv_fields.add(k)
+
+            if inv_fields:
+                ok, msg = await self._send(
+                    tgt_auth, inventory, tgt_fuid,
+                    original=None, force_fields=inv_fields
+                )
+                report("Step 4 OK" if ok else f"Step 4 failed: {msg}")
+            else:
+                report("Step 4 skipped (nothing to send)")
+
+            # ШАГ 5: одежда
+            report("Step 5: equipment (male + female)...")
+            equipment = {}
+            eq_fields = set()
+
+            if source_record.get("personEquipmentsMale"):
+                equipment["personEquipmentsMale"] = source_record["personEquipmentsMale"]
+                eq_fields.add("personEquipmentsMale")
+            if source_record.get("personEquipmentsFemale"):
+                equipment["personEquipmentsFemale"] = source_record["personEquipmentsFemale"]
+                eq_fields.add("personEquipmentsFemale")
+
+            if eq_fields:
+                ok, msg = await self._send(
+                    tgt_auth, equipment, tgt_fuid,
+                    original=None, force_fields=eq_fields
+                )
+                report("Step 5 OK" if ok else f"Step 5 failed: {msg}")
+            else:
+                report("Step 5 skipped (nothing to send)")
+
+            # ШАГ 6: МАШИНЫ (через car_clone)
+            cars_message = "Cars skipped"
+            if include_cars:
+                report("Step 6: cloning cars with designs...")
+
+                cars_result = await self.clone_cars_with_designs(
+                    source_email, source_password, target_email, target_password,
+                    progress_callback=None
+                )
+
+                if cars_result.get("ok"):
+                    cars_message = cars_result.get("message", "Cars cloned")
+                    report(f"Step 6 OK: {cars_message}")
+                else:
+                    cars_message = f"Cars failed: {cars_result.get('message')}"
+                    report(f"Step 6 failed: {cars_message}")
+            else:
+                report("Step 6 skipped (include_cars=False)")
+
+            return {
+                "ok": True,
+                "message": f"Account cloned. {cars_message}"
+            }
+
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
             return {"ok": False, "message": f"Clone error: {str(e)}"}
 
     async def clone_cars_with_designs(self,
