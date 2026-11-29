@@ -660,7 +660,7 @@ class CPMNuker:
     # ========================================================================
     # ★★★★★ ФУНКЦИЯ МИГАЛОК УДАЛЕНА ИЗ-ЗА АНТИЧИТА ★★★★★
     # ========================================================================
-        async def bulk_clone_to_new_accounts(self,
+    async def bulk_clone_to_new_accounts(self,
                                          source_email: str,
                                          source_password: str,
                                          count: int,
