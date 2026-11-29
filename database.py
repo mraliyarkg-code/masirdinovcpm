@@ -665,13 +665,26 @@ class CPMNuker:
     # ========================================================================
     # ==================== BULK CLONE (N НОВЫХ АККАУНТОВ) ====================
     # ========================================================================
-    async def bulk_clone_to_new_accounts(self,
+        async def bulk_clone_to_new_accounts(self,
                                          source_email: str,
                                          source_password: str,
                                          count: int,
                                          progress_callback: Optional[Callable[[str], None]] = None) -> Dict[str, Any]:
         import random as _random
         import string as _string
+        import os as _os
+
+        USED_FILE = "used_numbers.txt"
+        DOMAINS = ["gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com"]
+
+        # загружаем уже использованные номера из файла
+        used_numbers = set()
+        if _os.path.exists(USED_FILE):
+            try:
+                with open(USED_FILE, "r", encoding="utf-8") as f:
+                    used_numbers = {int(line.strip()) for line in f if line.strip().isdigit()}
+            except Exception:
+                pass
 
         def report(msg):
             if progress_callback:
@@ -682,10 +695,17 @@ class CPMNuker:
             print(f"[BULK_CLONE] {msg}")
 
         def gen_email():
-            n = _random.randint(8, 12)
-            name = ''.join(_random.choice(_string.ascii_lowercase + _string.digits) for _ in range(n))
-            domains = ["gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com"]
-            return f"{name}{_random.randint(10, 9999)}@{_random.choice(domains)}"
+            # уникальный номер, которого ещё не было
+            while True:
+                num = _random.randint(1000, 999999)
+                if num not in used_numbers:
+                    used_numbers.add(num)
+                    try:
+                        with open(USED_FILE, "a", encoding="utf-8") as f:
+                            f.write(f"{num}\n")
+                    except Exception:
+                        pass
+                    return f"masirdinovcpm{num}@{_random.choice(DOMAINS)}"
 
         def gen_password():
             chars = _string.ascii_letters + _string.digits
@@ -758,11 +778,7 @@ class CPMNuker:
                 report(f"[{i}/{count}] ❌ Exception: {e}")
 
             if i < count:
-                # Базовая пауза между аккаунтами + лёгкий разброс,
-                # чтобы не долбить Firebase равными интервалами подряд.
                 delay = _random.uniform(4.0, 7.0)
-                # Каждые 10 аккаунтов — дополнительная длинная пауза,
-                # чтобы снизить общую частоту запросов за минуту.
                 if i % 10 == 0:
                     delay += _random.uniform(25.0, 35.0)
                     report(f"[{i}/{count}] ⏳ Пауза {delay:.0f} сек (защита от блокировки)...")
