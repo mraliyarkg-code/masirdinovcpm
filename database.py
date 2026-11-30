@@ -1217,11 +1217,14 @@ class CPMNuker:
             "t_distance": 1e10, "treasure": 1e10, "block_post": 1e10,
             "push_ups": 1e12, "burnt_tire": 1e10, "passanger_distance": 1e8,
         }}
-        try:
-            await self._post(RANK_URL, {"data": json.dumps(rating_data)},
-                             {**GAME_HEADERS, "Authorization": f"Bearer {auth}"})
-        except Exception:
-            pass
+                try:
+            resp = await self._post(RANK_URL, {"data": json.dumps(rating_data)},
+                                    {**GAME_HEADERS, "Authorization": f"Bearer {auth}"})
+            print(f"[RANK] response: {str(resp)[:300]}")
+            if not resp or not self._ok(resp):
+                return {"ok": False, "message": f"RANK_FAILED: {str(resp)[:100]}"}
+        except Exception as e:
+            return {"ok": False, "message": f"RANK_ERROR: {e}"}
         return {"ok": True, "message": "OK"}
 
     async def fix_account(self, uid: int) -> Dict[str, Any]:
