@@ -773,9 +773,9 @@ class CPMNuker:
                 report(f"[{i}/{count}] ❌ Exception: {e}")
 
             if i < count:
-                delay = _random.uniform(4.0, 7.0)
+                delay = _random.uniform(6.0, 9.0)
                 if i % 10 == 0:
-                    delay += _random.uniform(25.0, 35.0)
+                    delay += _random.uniform(30.0, 40.0)
                     report(f"[{i}/{count}] ⏳ Пауза {delay:.0f} сек (защита от блокировки)...")
                 await asyncio.sleep(delay)
 
